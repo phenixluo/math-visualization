@@ -266,15 +266,17 @@ const paramName = computed(() => currentEx.value >= 0 ? examples[currentEx.value
 
 // 实时计算：输入值 op 1 的结果
 const calcResult = computed(() => {
+  if (paramInput.value === '') return null
   const val = Number(paramInput.value)
   if (isNaN(val)) return null
   return paramOp.value === '-' ? val - 1 : val + 1
 })
 
-// 第一项动态显示：x^(5-1)
+// 第一项动态显示：x^(5-1)，空输入时显示原始 x^(a-1)
 const paramDisplayA = computed(() => {
   if (currentEx.value < 0) return ''
   const ex = examples[currentEx.value]
+  if (paramInput.value === '') return ex.termA
   const val = Number(paramInput.value)
   if (isNaN(val)) return ex.termA
   return `x^(${val}${ex.op}1)`
