@@ -168,7 +168,7 @@ const examples = [
   {
     name: '基础',
     terms: [mk(2, 'x', 2), mk(4, 'x', 2), mk(-3, 'xy', 1), mk(1, 'xy', 1), mkC(5), mkC(-2)],
-    explain: '例题1 解析：\n\n这道题有三组同类项：\n\n· x^2 类：2x^2 和 4x^2（字母都是 x，指数都是 2）\n  → 合并：2x^2 + 4x^2 = 6x^2\n\n· xy 类：-3xy 和 +xy（字母都是 xy）\n  → 合并：-3xy + xy = -2xy\n\n· 常数类：5 和 -2（没有字母的都是常数项，互为同类）\n  → 合并：5 + (-2) = 3\n\n最终结果：6x^2 - 2xy + 3\n\n提示：可以一次选 2 个同类项合并，也可以把同类项全选一起合并。'
+    explain: '例题1 解析：\n\n这道题有三组同类项：\n\n· x² 类：2x² 和 4x²（字母都是 x，指数都是 2）\n  → 合并：2x² + 4x² = 6x²\n\n· xy 类：-3xy 和 +xy（字母都是 xy）\n  → 合并：-3xy + xy = -2xy\n\n· 常数类：5 和 -2（没有字母的都是常数项，互为同类）\n  → 合并：5 + (-2) = 3\n\n最终结果：6x² - 2xy + 3\n\n提示：可以一次选 2 个同类项合并，也可以把同类项全选一起合并。'
   },
   {
     name: '含x一次项',
@@ -246,14 +246,18 @@ function randomTerm(type, coef) {
   return mk(coef * (Math.random() < 0.5 ? 1 : -1), 'xy', 1)
 }
 
-// 格式化：普通项按 exp 显示，参数项按 expStr 显示
+// 格式化：普通项按 exp 显示（数字指数用 Unicode 上标），参数项按 expStr 显示（必须用 ^）
+const SUP = ['⁰','¹','²','³','⁴','⁵','⁶','⁷','⁸','⁹'];
+function toSup(n) {
+  return String(n).split('').map(d => SUP[+d] || d).join('');
+}
 function formatTerm(t) {
-  if (t.letter === null) return String(t.coef)
-  const c = t.coef === 1 ? '' : (t.coef === -1 ? '-' : String(t.coef))
-  const base = t.letter === 'xy' ? 'xy' : 'x'
-  if (t.param) return c + base + '^(' + t.expStr + ')'
-  const e = t.exp === 1 ? '' : String(t.exp)
-  return c + base + '^' + e
+  if (t.letter === null) return String(t.coef);
+  const c = t.coef === 1 ? '' : (t.coef === -1 ? '-' : String(t.coef));
+  const base = t.letter === 'xy' ? 'xy' : 'x';
+  if (t.param) return c + base + '^(' + t.expStr + ')';
+  const e = t.exp === 1 ? '' : toSup(t.exp);
+  return c + base + e;
 }
 
 // 两个项是否同类：letter 相同 && exp 相同
