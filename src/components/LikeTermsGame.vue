@@ -32,32 +32,39 @@
       {{ examples[currentEx].explain }}
     </div>
 
-    <!-- 例题3/4：参数求解交互 -->
+    <!-- 例题3/4：参数求解交互（动画过渡式） -->
     <div v-if="currentEx >= 2 && currentEx <= 3 && examples[currentEx]"
       class="bg-sky-900/30 border border-sky-600 rounded-xl p-5 mb-5">
       <div class="text-sky-300 font-bold text-sm mb-3">🔢 参数求解：为什么能合并？</div>
+
+      <!-- 两项对比 -->
       <div class="grid grid-cols-2 gap-4 mb-4">
-        <div class="bg-slate-800 p-4 rounded-lg border border-slate-700">
+        <div :class="['bg-slate-800 p-4 rounded-lg border transition-all duration-300',
+          isParamCorrect ? 'border-emerald-500 bg-emerald-900/30' : 'border-slate-700'
+        ]">
           <div class="text-xs text-slate-400 mb-1">项 A</div>
-          <div class="text-xl font-mono font-bold text-white">{{ examples[currentEx].termA }}</div>
+          <div class="text-xl font-mono font-bold text-white">{{ paramDisplayA }}</div>
         </div>
         <div class="bg-slate-800 p-4 rounded-lg border border-slate-700">
           <div class="text-xs text-slate-400 mb-1">项 B</div>
           <div class="text-xl font-mono font-bold text-white">{{ examples[currentEx].termB }}</div>
         </div>
       </div>
+
+      <!-- 实时计算结果 -->
+      <div v-if="paramInput !== ''" class="text-sm text-slate-200 mb-3 text-center">
+        指数计算：
+        <span class="text-yellow-400 font-mono">{{ paramInput }}{{ paramOp }}1 = {{ calcResult }}</span>
+        <span v-if="calcResult === targetExp" class="text-emerald-400 font-bold ml-2">✓ 指数相等</span>
+        <span v-else class="text-rose-400 ml-2">✗ 指数不等</span>
+      </div>
+
+      <!-- 输入区 -->
       <div class="bg-slate-800 p-4 rounded-lg border border-slate-600">
-        <div class="text-xs text-slate-400 mb-2">同类项要求：字母相同、指数相同</div>
-        <div class="text-slate-200 text-sm mb-3">
-          字母都是 <span class="text-emerald-400">{{ examples[currentEx].letter }}</span>，相同 ✓<br />
-          指数必须相等：
-          <span class="text-yellow-400 font-mono">{{ examples[currentEx].eqLeft }}</span> =
-          <span class="text-yellow-400 font-mono">{{ examples[currentEx].eqRight }}</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="text-sm text-slate-300">求解参数：</span>
+        <div class="flex items-center gap-3 mb-3">
+          <span class="text-sm text-slate-300">输入 {{ paramName }} 的值：</span>
           <input
-            v-model="paramAnswer"
+            v-model="paramInput"
             type="number"
             class="w-20 px-2 py-1 rounded border border-slate-500 bg-slate-700 text-white text-center"
             @keyup.enter="checkParamAnswer"
@@ -74,6 +81,11 @@
           <span v-else class="text-rose-400 font-bold">✗ 再试一次</span>
           <span class="text-slate-400 ml-2">{{ paramResult.msg }}</span>
         </div>
+      </div>
+
+      <!-- 合并提示 -->
+      <div v-if="isParamCorrect && !showMerge" class="mt-3 text-center text-emerald-400 font-bold text-sm animate-pulse">
+        指数相等！可以合并了
       </div>
     </div>
 
@@ -184,7 +196,10 @@ const examples = [
     letter: 'x',
     eqLeft: 'a - 1',
     eqRight: '4',
-    answer: 5
+    answer: 5,
+    op: '-',
+    targetExp: 4,
+    paramName: 'a'
   },
   {
     name: '参数b',
@@ -195,7 +210,10 @@ const examples = [
     letter: 'x',
     eqLeft: 'b + 1',
     eqRight: '3',
-    answer: 2
+    answer: 2,
+    op: '+',
+    targetExp: 3,
+    paramName: 'b'
   },
 ]
 
@@ -205,12 +223,14 @@ const selected = ref(new Set())
 const currentEx = ref(0)
 const done = ref(false)
 const error = ref('')
-const paramAnswer = ref('')
+const paramInput = ref('')
+const showMerge = ref(false)
 const paramResult = ref(null)
 
 function loadExample(i) {
   currentEx.value = i
-  paramAnswer.value = ''
+  paramInput.value = ''
+  showMerge.value = false
   paramResult.value = null
   terms.value = examples[i].terms.map(t => ({ ...t }))
   merged.value = []
@@ -235,9 +255,36 @@ function newRandom() {
   selected.value = new Set()
   done.value = false
   error.value = ''
-  paramAnswer.value = ''
+  paramInput.value = ''
   paramResult.value = null
 }
+
+// 参数求解计算属性
+const paramOp = computed(() => currentEx.value >= 0 ? examples[currentEx.value].op : '')
+const targetExp = computed(() => currentEx.value >= 0 ? examples[currentEx.value].targetExp : 0)
+const paramName = computed(() => currentEx.value >= 0 ? examples[currentEx.value].paramName : '')
+
+// 实时计算：输入值 op 1 的结果
+const calcResult = computed(() => {
+  const val = Number(paramInput.value)
+  if (isNaN(val)) return null
+  return paramOp.value === '-' ? val - 1 : val + 1
+})
+
+// 第一项动态显示：x^(5-1)
+const paramDisplayA = computed(() => {
+  if (currentEx.value < 0) return ''
+  const ex = examples[currentEx.value]
+  const val = Number(paramInput.value)
+  if (isNaN(val)) return ex.termA
+  return `x^(${val}${ex.op}1)`
+})
+
+// 是否输入了正确答案
+const isParamCorrect = computed(() => {
+  const val = Number(paramInput.value)
+  return !isNaN(val) && val === examples[currentEx.value]?.answer
+})
 
 function randomTerm(type, coef) {
   if (type === 'c') return mkC(coef * (Math.random() < 0.5 ? 1 : -1))
@@ -356,13 +403,15 @@ function resetExample() {
 // 参数求解验证
 function checkParamAnswer() {
   const ex = examples[currentEx.value]
-  const val = Number(paramAnswer.value)
+  const val = Number(paramInput.value)
   if (val === ex.answer) {
+    showMerge.value = true
     paramResult.value = {
       correct: true,
       msg: `当 ${ex.eqLeft} = ${ex.eqRight} 时，参数 = ${ex.answer}，所以 ${ex.termA} = ${ex.termB}，两项确实是同类项。`
     }
   } else {
+    showMerge.value = false
     paramResult.value = {
       correct: false,
       msg: `请解方程：${ex.eqLeft} = ${ex.eqRight}，算出参数是多少？`
