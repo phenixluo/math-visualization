@@ -24,6 +24,7 @@
 <FormulaDemo v-else-if="currentTab === 'formula'" />
 <BalanceGame v-else-if="currentTab === 'balance'" />
 <KnowledgeMap v-else-if="currentTab === 'knowledge-map'" />
+<LikeTermsGame v-else-if="currentTab === 'like-terms'" />
     </main>
   </div>
 </template>
@@ -36,6 +37,7 @@ import Geometry3D from '../components/Geometry3D.vue'
 import FormulaDemo from '../components/FormulaDemo.vue'
 import BalanceGame from '../components/BalanceGame.vue'
 import KnowledgeMap from '../components/KnowledgeMap.vue'
+import LikeTermsGame from '../components/LikeTermsGame.vue'
 
 const currentTab = ref('knowledge-map')
 
@@ -45,6 +47,7 @@ const tabs = [
   { id: '3d', name: '3D图形' },
   { id: 'formula', name: '公式推导' },
   { id: 'balance', name: '方程图形化' },
-  { id: 'knowledge-map', name: '知识点思维导图' }
+  { id: 'knowledge-map', name: '知识点思维导图' },
+  { id: 'like-terms', name: '合并同类项' }
 ]
 </script>
