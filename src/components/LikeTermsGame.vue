@@ -2,7 +2,7 @@
   <div class="max-w-5xl mx-auto">
     <h2 class="text-2xl font-bold text-white mb-2 text-center">合并同类项</h2>
     <p class="text-slate-400 text-sm text-center mb-6">
-      点选同类项（字母和指数完全相同的项），可以同时选 2 项、3 项、甚至全组一起合并。
+      点选同类项（字母和指数完全相同的项），可以一次选 2 个、3 个，甚至全组一起合并。
       系数相加，字母保留。
     </p>
 
@@ -26,12 +26,54 @@
       </button>
     </div>
 
-    <!-- 题目解释 -->
-    <div v-if="examples[currentEx] && examples[currentEx].explain"
-      class="bg-sky-900/30 border border-sky-700 rounded-xl p-4 mb-5">
-      <div class="text-sky-300 font-bold text-sm mb-2">📖 题目解释</div>
-      <div class="text-slate-200 text-sm whitespace-pre-line leading-relaxed">
-        {{ examples[currentEx].explain }}
+    <!-- 题目解释（例题1~2 为文字，例题3~4 为交互式参数求解） -->
+    <div v-if="currentEx >= 0 && currentEx <= 1 && examples[currentEx]"
+      class="bg-slate-800 border border-slate-600 rounded-xl p-4 mb-5 text-sm text-slate-300 whitespace-pre-line leading-relaxed">
+      {{ examples[currentEx].explain }}
+    </div>
+
+    <!-- 例题3/4：参数求解交互 -->
+    <div v-if="currentEx >= 2 && currentEx <= 3 && examples[currentEx]"
+      class="bg-sky-900/30 border border-sky-600 rounded-xl p-5 mb-5">
+      <div class="text-sky-300 font-bold text-sm mb-3">🔢 参数求解：为什么能合并？</div>
+      <div class="grid grid-cols-2 gap-4 mb-4">
+        <div class="bg-slate-800 p-4 rounded-lg border border-slate-700">
+          <div class="text-xs text-slate-400 mb-1">项 A</div>
+          <div class="text-xl font-mono font-bold text-white">{{ examples[currentEx].termA }}</div>
+        </div>
+        <div class="bg-slate-800 p-4 rounded-lg border border-slate-700">
+          <div class="text-xs text-slate-400 mb-1">项 B</div>
+          <div class="text-xl font-mono font-bold text-white">{{ examples[currentEx].termB }}</div>
+        </div>
+      </div>
+      <div class="bg-slate-800 p-4 rounded-lg border border-slate-600">
+        <div class="text-xs text-slate-400 mb-2">同类项要求：字母相同、指数相同</div>
+        <div class="text-slate-200 text-sm mb-3">
+          字母都是 <span class="text-emerald-400">{{ examples[currentEx].letter }}</span>，相同 ✓<br />
+          指数必须相等：
+          <span class="text-yellow-400 font-mono">{{ examples[currentEx].eqLeft }}</span> =
+          <span class="text-yellow-400 font-mono">{{ examples[currentEx].eqRight }}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-sm text-slate-300">求解参数：</span>
+          <input
+            v-model="paramAnswer"
+            type="number"
+            class="w-20 px-2 py-1 rounded border border-slate-500 bg-slate-700 text-white text-center"
+            @keyup.enter="checkParamAnswer"
+          />
+          <button
+            @click="checkParamAnswer"
+            class="px-3 py-1.5 rounded bg-emerald-500 hover:bg-emerald-600 text-slate-900 font-bold text-sm"
+          >
+            验证
+          </button>
+        </div>
+        <div v-if="paramResult" class="mt-2 text-sm">
+          <span v-if="paramResult.correct" class="text-emerald-400 font-bold">✓ 正确！</span>
+          <span v-else class="text-rose-400 font-bold">✗ 再试一次</span>
+          <span class="text-slate-400 ml-2">{{ paramResult.msg }}</span>
+        </div>
       </div>
     </div>
 
@@ -57,7 +99,7 @@
 
       <!-- 实时预览：已选同类项的合并结果 -->
       <div v-if="livePreview" class="mt-4 text-center">
-        <div class="text-xs text-slate-400 mb-1">所选 {{ selected.size }} 项将合并为 →</div>
+        <div class="text-xs text-slate-400 mb-1">所选 {{ selected.size }} 项合并为 →</div>
         <div class="text-2xl font-mono font-bold text-emerald-400">{{ livePreview }}</div>
       </div>
 
@@ -108,9 +150,9 @@
 import { ref, computed, onMounted } from 'vue'
 
 // ===== 项的数据结构 =====
-// 常系数项：{ coef, letter, exp }  exp 为数字（用于同类判断）
-// 带参数项：{ coef, letter, exp: 'a-1', expStr: 'a-1', param: true }  exp 为字符串（参数表达式）
-// 同类判断：letter 相同 && (exp 都是数字则比数字 / 都是参数则比 expStr 的 key 归并组 / 一数字一参数则不同类)
+// 常系数项：{ coef, letter, exp }  exp 为数字
+// 参数项：  { coef, letter, exp: expKey, expStr, param: true }
+// 同类判断：letter 相同 && exp 相同
 
 function mk(coef, letter = 'x', exp = 1) {
   return { coef, letter, exp }
@@ -118,7 +160,6 @@ function mk(coef, letter = 'x', exp = 1) {
 function mkC(c) {
   return mk(c, null, 0)
 }
-// 带参数的项：expKey 是归并分组 key，expStr 是显示字符串
 function mkP(coef, letter, expKey, expStr) {
   return { coef, letter, exp: expKey, expStr, param: true }
 }
@@ -127,22 +168,34 @@ const examples = [
   {
     name: '基础',
     terms: [mk(2, 'x', 2), mk(4, 'x', 2), mk(-3, 'xy', 1), mk(1, 'xy', 1), mkC(5), mkC(-2)],
-    explain: '这道题有三种同类项：\n· x² 类：2x² 和 4x²（字母都是 x，指数都是 2）\n· xy 类：-3xy 和 +xy（字母都是 xy）\n· 常数类：5 和 -2（没有字母的都是常数项，互为同类）\n\n可以一次选 2 项，也可以把同类项全选一起合并。'
+    explain: '例题1 解析：\n\n这道题有三组同类项：\n\n· x² 类：2x² 和 4x²（字母都是 x，指数都是 2）\n  → 合并：2x² + 4x² = 6x²\n\n· xy 类：-3xy 和 +xy（字母都是 xy）\n  → 合并：-3xy + xy = -2xy\n\n· 常数类：5 和 -2（没有字母的都是常数项，互为同类）\n  → 合并：5 + (-2) = 3\n\n最终结果：6x² - 2xy + 3\n\n提示：可以一次选 2 个同类项合并，也可以把同类项全选一起合并。'
   },
   {
     name: '含x一次项',
     terms: [mk(3), mk(-2), mkC(7), mk(5), mkC(-3), mk(-4)],
-    explain: '这道题有两种同类项：\n· x 类：3x、-2x、5x、-4x（字母都是 x，指数都是 1）\n· 常数类：7 和 -3\n\n试试把 4 个 x 项全选中一起合并，看看系数怎么相加：\n3 - 2 + 5 - 4 = 2，所以 4 项合并成 2x。'
+    explain: '例题2 解析：\n\n这道题有两组同类项：\n\n· x 类：3x、-2x、5x、-4x（字母都是 x，指数都是 1）\n  → 合并：3x - 2x + 5x - 4x = 2x\n\n· 常数类：7 和 -3\n  → 合并：7 + (-3) = 4\n\n最终结果：2x + 4\n\n提示：4 个 x 项可以一次全选中一起合并，系数 3 - 2 + 5 - 4 = 2。'
   },
   {
     name: '参数a',
     terms: [mkP(2, 'x', 'a-1', 'a-1'), mk(3, 'x', 4), mkC(-5), mkP(1, 'x', '2a', '2a')],
-    explain: '题目：x^(a-1) 和 x^4 是同类项，求 a 是多少？\n\n解题思路：\n1. 同类项的字母和指数必须完全相同\n2. 两个项的字母都是 x，相同 ✓\n3. 指数必须相同：a - 1 = 4\n4. 解方程：a = 4 + 1 = 5\n\n所以 a = 5，此时 x^(a-1) = x^4，和 x^4 确实是同类项。'
+    explain: '',
+    termA: 'x^(a-1)',
+    termB: 'x^4',
+    letter: 'x',
+    eqLeft: 'a - 1',
+    eqRight: '4',
+    answer: 5
   },
   {
     name: '参数b',
     terms: [mkP(2, 'x', 'b+1', 'b+1'), mk(5, 'x', 3), mkP(-1, 'y', 'b', 'b'), mkC(6)],
-    explain: '题目：x^(b+1) 和 x^3 是同类项，求 b 是多少？\n\n解题思路：\n1. 同类项要求字母相同、指数相同\n2. 字母都是 x ✓\n3. 指数：b + 1 = 3\n4. 解方程：b = 3 - 1 = 2\n\n所以 b = 2，此时 x^(b+1) = x^3，和 x^3 是同类项。'
+    explain: '',
+    termA: 'x^(b+1)',
+    termB: 'x^3',
+    letter: 'x',
+    eqLeft: 'b + 1',
+    eqRight: '3',
+    answer: 2
   },
 ]
 
@@ -152,9 +205,13 @@ const selected = ref(new Set())
 const currentEx = ref(0)
 const done = ref(false)
 const error = ref('')
+const paramAnswer = ref('')
+const paramResult = ref(null)
 
 function loadExample(i) {
   currentEx.value = i
+  paramAnswer.value = ''
+  paramResult.value = null
   terms.value = examples[i].terms.map(t => ({ ...t }))
   merged.value = []
   selected.value = new Set()
@@ -178,6 +235,8 @@ function newRandom() {
   selected.value = new Set()
   done.value = false
   error.value = ''
+  paramAnswer.value = ''
+  paramResult.value = null
 }
 
 function randomTerm(type, coef) {
@@ -194,14 +253,12 @@ function formatTerm(t) {
   const base = t.letter === 'xy' ? 'xy' : 'x'
   if (t.param) return c + base + '^(' + t.expStr + ')'
   const e = t.exp === 1 ? '' : String(t.exp)
-  return c + base + e
+  return c + base + '^' + e
 }
 
-// 两个项是否同类：letter 相同 && exp 的归并 key 相同
+// 两个项是否同类：letter 相同 && exp 相同
 function isLike(a, b) {
-  if (a.letter !== b.letter) return false
-  if (a.exp !== b.exp) return false
-  return true
+  return a.letter === b.letter && a.exp === b.exp
 }
 
 // 已选项是否全部同类
@@ -290,6 +347,23 @@ const finalResult = computed(() => {
 function resetExample() {
   if (currentEx.value >= 0) loadExample(currentEx.value)
   else newRandom()
+}
+
+// 参数求解验证
+function checkParamAnswer() {
+  const ex = examples[currentEx.value]
+  const val = Number(paramAnswer.value)
+  if (val === ex.answer) {
+    paramResult.value = {
+      correct: true,
+      msg: `当 ${ex.eqLeft} = ${ex.eqRight} 时，参数 = ${ex.answer}，所以 ${ex.termA} = ${ex.termB}，两项确实是同类项。`
+    }
+  } else {
+    paramResult.value = {
+      correct: false,
+      msg: `请解方程：${ex.eqLeft} = ${ex.eqRight}，算出参数是多少？`
+    }
+  }
 }
 
 onMounted(() => loadExample(0))
